@@ -1,0 +1,1615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ObjectGraph — ASP.NET Core Visualizer</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,600;0,700;1,400&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<!-- Fabric.js 5 -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.0/fabric.min.js"></script>
+<style>
+/* ══════════════════════════════════════════════════
+   ObjectGraph  CSS
+   Modules: layout, sidebar, canvas, legend, banner
+══════════════════════════════════════════════════ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080a0f;
+  --panel:#0d1017;
+  --border:#1a1f2e;
+  --border2:#252b3d;
+  --accent:#00e5b0;
+  --accent2:#6c63ff;
+  --accent3:#ff9f43;
+  --text:#dde2f0;
+  --text2:#8892b0;
+  --text3:#4a5270;
+  --danger:#ff5572;
+  --c-class:#00e5b0;
+  --c-abstract:#6c63ff;
+  --c-interface:#ff9f43;
+  --c-service:#ce93d8;
+  --c-controller:#80cbc4;
+  --c-repository:#ffb74d;
+  --c-model:#4fc3f7;
+  --c-dto:#aed581;
+  --c-other:#90a4ae;
+}
+
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--text);font-family:'JetBrains Mono',monospace;display:flex;flex-direction:column}
+
+/* ── Header ─────────────────────────────────────── */
+header{
+  display:flex;align-items:center;gap:14px;
+  padding:10px 18px;
+  border-bottom:1px solid var(--border);
+  background:var(--panel);
+  flex-shrink:0;z-index:20;
+}
+header h1{font-family:'Syne',sans-serif;font-size:16px;font-weight:800;color:var(--accent);letter-spacing:-.5px}
+header h1 em{color:var(--text3);font-style:normal}
+.hbadge{font-size:9px;padding:2px 7px;border-radius:20px;border:1px solid var(--border2);color:var(--text3);letter-spacing:1.2px;text-transform:uppercase}
+.spacer{flex:1}
+.hbar{display:flex;gap:6px;align-items:center}
+
+/* ── Buttons ─────────────────────────────────────── */
+.btn{
+  padding:5px 12px;border-radius:5px;
+  border:1px solid var(--border2);
+  background:transparent;color:var(--text);
+  font-family:'JetBrains Mono',monospace;font-size:11px;
+  cursor:pointer;transition:all .15s;letter-spacing:.2px;white-space:nowrap;
+}
+.btn:hover{background:var(--border2);border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--accent);color:#000;border-color:var(--accent);font-weight:700}
+.btn.primary:hover{background:#00ffca}
+.btn.active{background:rgba(108,99,255,.15);border-color:var(--accent2);color:var(--accent2)}
+
+/* ── Layout ──────────────────────────────────────── */
+.main{display:flex;flex:1;overflow:hidden;min-height:0}
+
+/* ── Sidebar ─────────────────────────────────────── */
+.sidebar{
+  width:292px;flex-shrink:0;
+  background:var(--panel);
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.sec-hd{
+  padding:9px 14px 7px;font-size:9px;color:var(--text3);
+  letter-spacing:1.5px;text-transform:uppercase;
+  border-bottom:1px solid var(--border);flex-shrink:0;
+}
+.form-area{
+  padding:11px;display:flex;flex-direction:column;gap:9px;
+  border-bottom:1px solid var(--border);
+  overflow-y:auto;flex-shrink:0;max-height:62vh;
+}
+.form-area::-webkit-scrollbar{width:3px}
+.form-area::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+
+/* ── Form fields ─────────────────────────────────── */
+.field{display:flex;flex-direction:column;gap:3px}
+.field label{font-size:9px;color:var(--text3);letter-spacing:1.2px;text-transform:uppercase}
+.field input,.field select{
+  background:var(--bg);border:1px solid var(--border2);
+  color:var(--text);font-family:'JetBrains Mono',monospace;
+  font-size:11px;padding:6px 9px;border-radius:4px;
+  outline:none;transition:border-color .15s;width:100%;
+}
+.field input:focus,.field select:focus{border-color:var(--accent)}
+.field select option{background:#111520}
+
+/* ── Kind pills ──────────────────────────────────── */
+.kind-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px}
+.kpill{
+  padding:6px 4px;border-radius:4px;
+  border:1px solid var(--border2);background:transparent;
+  color:var(--text2);font-family:'JetBrains Mono',monospace;
+  font-size:10px;cursor:pointer;transition:all .15s;text-align:center;
+}
+.kpill:hover{border-color:var(--border);color:var(--text)}
+.kpill.k-class{border-color:var(--c-class);color:var(--c-class);background:rgba(0,229,176,.09)}
+.kpill.k-abstract{border-color:var(--c-abstract);color:var(--c-abstract);background:rgba(108,99,255,.09)}
+.kpill.k-interface{border-color:var(--c-interface);color:var(--c-interface);background:rgba(255,159,67,.09)}
+
+/* ── Members ─────────────────────────────────────── */
+.props-wrap{display:flex;flex-direction:column;gap:5px}
+.prop-row{display:flex;gap:5px}
+.prop-row input{
+  flex:1;background:var(--bg);border:1px solid var(--border2);
+  color:var(--text);font-family:'JetBrains Mono',monospace;
+  font-size:10px;padding:5px 8px;border-radius:4px;outline:none;transition:border .15s;
+}
+.prop-row input:focus{border-color:var(--accent)}
+.prop-row .xbtn{
+  background:none;border:1px solid var(--border2);color:var(--text3);
+  border-radius:4px;padding:0 7px;cursor:pointer;font-size:13px;transition:all .15s;
+}
+.prop-row .xbtn:hover{color:var(--danger);border-color:var(--danger)}
+.add-prop{
+  font-size:10px;padding:4px 8px;background:transparent;
+  border:1px dashed var(--border2);color:var(--text3);border-radius:4px;
+  cursor:pointer;font-family:'JetBrains Mono',monospace;transition:all .15s;text-align:left;
+}
+.add-prop:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ── Inheritance pickers ─────────────────────────── */
+.inh-section{display:flex;flex-direction:column;gap:6px}
+.inh-row{display:flex;align-items:flex-start;gap:7px}
+.inh-row .ilbl{
+  font-size:9px;color:var(--text3);letter-spacing:1px;
+  text-transform:uppercase;padding-top:7px;width:72px;flex-shrink:0;
+}
+.inh-row .iright{flex:1;display:flex;flex-direction:column;gap:4px}
+.impl-tag{display:flex;align-items:center;gap:5px}
+.impl-tag select{
+  flex:1;background:var(--bg);border:1px solid var(--border2);
+  color:var(--text);font-family:'JetBrains Mono',monospace;
+  font-size:10px;padding:4px 7px;border-radius:4px;outline:none;
+}
+.impl-tag select:focus{border-color:var(--c-interface)}
+.impl-tag .xtag{
+  background:none;border:1px solid var(--border2);color:var(--text3);
+  border-radius:4px;padding:0 6px;cursor:pointer;font-size:13px;
+  transition:all .15s;height:26px;
+}
+.impl-tag .xtag:hover{color:var(--danger);border-color:var(--danger)}
+.add-impl{
+  font-size:10px;padding:4px 8px;background:transparent;
+  border:1px dashed var(--border2);color:var(--text3);
+  border-radius:4px;cursor:pointer;font-family:'JetBrains Mono',monospace;
+  transition:all .15s;text-align:left;
+}
+.add-impl:hover{border-color:var(--c-interface);color:var(--c-interface)}
+
+/* ── Object list ─────────────────────────────────── */
+.obj-list{flex:1;overflow-y:auto;padding:6px;min-height:0}
+.obj-list::-webkit-scrollbar{width:3px}
+.obj-list::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+.obj-item{
+  padding:7px 9px;border-radius:5px;border:1px solid var(--border);
+  cursor:pointer;display:flex;align-items:center;gap:7px;
+  transition:all .15s;font-size:11px;margin-bottom:3px;
+}
+.obj-item:hover{border-color:var(--border2);background:rgba(255,255,255,.02)}
+.obj-item.sel{border-color:var(--accent)!important;background:rgba(0,229,176,.06)}
+.obj-item .dot{width:7px;height:7px;border-radius:2px;flex-shrink:0}
+.obj-item .oname{flex:1;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.obj-item .okind{font-size:9px;color:var(--text3);letter-spacing:.3px;flex-shrink:0}
+.obj-item .dbtn{
+  background:none;border:none;color:var(--text3);cursor:pointer;
+  font-size:13px;padding:0 2px;transition:color .15s;line-height:1;
+}
+.obj-item .dbtn:hover{color:var(--danger)}
+
+/* ── Canvas ──────────────────────────────────────── */
+.canvas-wrap{
+  flex:1;position:relative;overflow:hidden;
+  background:
+    radial-gradient(ellipse at 15% 15%,rgba(108,99,255,.06) 0,transparent 55%),
+    radial-gradient(ellipse at 85% 85%,rgba(0,229,176,.05) 0,transparent 55%),
+    var(--bg);
+}
+/* Fabric wraps canvas in a div */
+.canvas-wrap .canvas-container{position:absolute!important;top:0;left:0;}
+.canvas-wrap canvas{display:block}
+
+/* zoom controls */
+.cc{position:absolute;bottom:14px;right:14px;display:flex;gap:5px;z-index:5}
+.cc .btn{padding:5px 9px;font-size:15px;line-height:1}
+.hint{
+  position:absolute;bottom:14px;left:50%;transform:translateX(-50%);
+  font-size:9px;color:var(--text3);letter-spacing:.8px;
+  pointer-events:none;white-space:nowrap;
+}
+
+/* ── Legend ──────────────────────────────────────── */
+.legend{
+  position:absolute;top:12px;right:14px;
+  background:rgba(8,10,15,.92);border:1px solid var(--border);
+  border-radius:6px;padding:10px 12px;
+  display:flex;flex-direction:column;gap:5px;
+  z-index:5;backdrop-filter:blur(10px);
+}
+.legend-hd{font-size:8px;color:var(--text3);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:2px}
+.legend-row{display:flex;align-items:center;gap:8px;font-size:9px;color:var(--text3)}
+.legend-line{width:28px;flex-shrink:0}
+.legend-sep{border-top:1px solid var(--border);margin:3px 0}
+.legend-dot{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+
+/* ── Connect banner ──────────────────────────────── */
+.banner{
+  position:absolute;top:12px;left:50%;transform:translateX(-50%);
+  font-size:10px;padding:6px 16px;border-radius:20px;
+  pointer-events:none;z-index:8;display:none;
+  white-space:nowrap;letter-spacing:.5px;
+}
+.banner.vis{display:block}
+.banner.conn{background:rgba(108,99,255,.2);border:1px solid var(--accent2);color:var(--accent2)}
+
+/* ── Grid overlay on canvas ──────────────────────── */
+.canvas-wrap::before{
+  content:'';position:absolute;inset:0;pointer-events:none;z-index:0;
+  background-image:
+    linear-gradient(rgba(255,255,255,.018) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.018) 1px, transparent 1px);
+  background-size:36px 36px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Object<em>Graph</em></h1>
+  <span class="hbadge">ASP.NET Core</span>
+  <div class="spacer"></div>
+  <div class="hbar">
+    <button class="btn" id="btnConn">⇌ Connect</button>
+    <button class="btn" id="btnLayout">⊞ Auto Layout</button>
+    <button class="btn" id="btnFit">⊡ Fit</button>
+    <button class="btn" id="btnClear" style="color:var(--danger)">✕ Clear</button>
+  </div>
+</header>
+
+<div class="main">
+
+  <!-- ── Sidebar ─────────────────────────────────── -->
+  <div class="sidebar">
+    <div class="sec-hd">New Object</div>
+    <div class="form-area">
+
+      <div class="field">
+        <label>Kind</label>
+        <div class="kind-grid">
+          <button class="kpill k-class"  data-kind="class">class</button>
+          <button class="kpill"          data-kind="abstract">abstract</button>
+          <button class="kpill"          data-kind="interface">interface</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Name</label>
+        <input id="inputName" type="text" placeholder="e.g. UserService" autocomplete="off"/>
+      </div>
+
+      <div class="field" id="roleField">
+        <label>Role</label>
+        <select id="inputRole">
+          <option value="service">Service</option>
+          <option value="controller">Controller</option>
+          <option value="repository">Repository</option>
+          <option value="model">Model</option>
+          <option value="dto">DTO</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Inheritance</label>
+        <div class="inh-section">
+          <div class="inh-row">
+            <span class="ilbl">extends</span>
+            <div class="iright">
+              <select id="selExtends"><option value="">(none)</option></select>
+            </div>
+          </div>
+          <div class="inh-row" id="implRow">
+            <span class="ilbl">implements</span>
+            <div class="iright">
+              <div id="implList"></div>
+              <button class="add-impl" id="btnAddImpl">+ interface</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Members</label>
+        <div class="props-wrap" id="propsArea">
+          <div class="prop-row">
+            <input type="text" placeholder="string Name { get; set; }" autocomplete="off"/>
+            <button class="xbtn" onclick="this.closest('.prop-row').remove()">×</button>
+          </div>
+        </div>
+        <button class="add-prop" id="btnAddProp">+ add member</button>
+      </div>
+
+      <button class="btn primary" id="btnCreate">+ Create Object</button>
+    </div>
+
+    <div class="sec-hd">Objects <span id="countLbl" style="color:var(--text2)">(0)</span></div>
+    <div class="obj-list" id="objList"></div>
+  </div>
+
+  <!-- ── Canvas ──────────────────────────────────── -->
+  <div class="canvas-wrap" id="canvasWrap">
+    <canvas id="c"></canvas>
+
+    <!-- Legend -->
+    <div class="legend">
+      <div class="legend-hd">Relations</div>
+      <div class="legend-row">
+        <div class="legend-line">
+          <svg width="28" height="14"><line x1="0" y1="7" x2="18" y2="7" stroke="#ff9f43" stroke-width="1.5" stroke-dasharray="5,3"/><polygon points="20,7 14,4 14,10" fill="none" stroke="#ff9f43" stroke-width="1.5"/></svg>
+        </div>implements
+      </div>
+      <div class="legend-row">
+        <div class="legend-line">
+          <svg width="28" height="14"><line x1="0" y1="7" x2="18" y2="7" stroke="#6c63ff" stroke-width="1.5"/><polyline points="20,7 14,4 14,10" fill="none" stroke="#6c63ff" stroke-width="1.5"/></svg>
+        </div>extends
+      </div>
+      <div class="legend-row">
+        <div class="legend-line">
+          <svg width="28" height="14"><line x1="0" y1="7" x2="18" y2="7" stroke="#3a4060" stroke-width="1.5" stroke-dasharray="2,4"/><polygon points="21,7 15,4 15,10" fill="#3a4060"/></svg>
+        </div>association
+      </div>
+      <div class="legend-sep"></div>
+      <div class="legend-hd">Kinds</div>
+      <div class="legend-row"><span class="legend-dot" style="background:var(--c-class)"></span>class</div>
+      <div class="legend-row"><span class="legend-dot" style="background:var(--c-abstract)"></span>abstract</div>
+      <div class="legend-row"><span class="legend-dot" style="background:var(--c-interface)"></span>interface</div>
+    </div>
+
+    <div class="banner conn" id="connBanner">Click source node → Click target to connect</div>
+
+    <div class="cc">
+      <button class="btn" id="btnZI">＋</button>
+      <button class="btn" id="btnZO">－</button>
+    </div>
+    <div class="hint">scroll to zoom · drag canvas to pan · drag nodes to move</div>
+  </div>
+
+</div>
+
+<!-- ══ Bundled application (compiled from TypeScript) ══ -->
+<script>
+(function() {
+"use strict";
+// ══════════════════════════════════════════════════
+//  ObjectGraph — compiled from TypeScript modules
+//  Modules: types, store, nodeRenderer, connectionRenderer, canvasManager, sidebar, toolbar, main
+// ══════════════════════════════════════════════════
+
+var _registry = {};
+var _cache = {};
+
+function _define(id, factory) {
+  _registry[id] = factory;
+}
+
+function _require(id) {
+  // Normalize: strip './' prefix
+  var key = id.replace(/^\.\//, '');
+  if (_cache[key]) return _cache[key];
+  var factory = _registry[key];
+  if (!factory) throw new Error('Module not found: ' + id);
+  var exp = {};
+  _cache[key] = exp;
+  factory(exp, _require);
+  return exp;
+}
+
+_define("types", function(exports, require) {
+// ─────────────────────────────────────────────────────────
+//  types.ts  –  shared data model & constants
+// ─────────────────────────────────────────────────────────
+exports.NODE_FOOT_PAD = exports.NODE_ROW_H = exports.NODE_HEADER_H = exports.NODE_W = exports.CONN_COLOR = exports.ROLE_COLOR = exports.KIND_COLOR = void 0;
+exports.nodeHeight = nodeHeight;
+// ── Palette ───────────────────────────────────────────────
+exports.KIND_COLOR = {
+    class: "#00e5b0",
+    abstract: "#6c63ff",
+    interface: "#ff9f43",
+};
+exports.ROLE_COLOR = {
+    service: "#ce93d8",
+    controller: "#80cbc4",
+    repository: "#ffb74d",
+    model: "#4fc3f7",
+    dto: "#aed581",
+    other: "#90a4ae",
+};
+exports.CONN_COLOR = {
+    implements: "#ff9f43",
+    extends: "#6c63ff",
+    assoc: "#3a4060",
+};
+// ── Node geometry ─────────────────────────────────────────
+exports.NODE_W = 220;
+exports.NODE_HEADER_H = 48;
+exports.NODE_ROW_H = 22;
+exports.NODE_FOOT_PAD = 14;
+function nodeHeight(memberCount) {
+    return exports.NODE_HEADER_H + Math.max(memberCount, 1) * exports.NODE_ROW_H + exports.NODE_FOOT_PAD;
+}
+
+});
+
+_define("store", function(exports, require) {
+// ─────────────────────────────────────────────────────────
+//  store.ts  –  central application state (observer pattern)
+// ─────────────────────────────────────────────────────────
+exports.store = void 0;
+class Store {
+    constructor() {
+        this.state = {
+            objects: [],
+            connections: [],
+            selectedId: null,
+            nextId: 1,
+            nextCid: 1,
+        };
+        this.listeners = [];
+    }
+    // ── Subscriptions ──────────────────────────────────────
+    subscribe(fn) {
+        this.listeners.push(fn);
+        return () => {
+            this.listeners = this.listeners.filter((l) => l !== fn);
+        };
+    }
+    emit(event) {
+        this.listeners.forEach((fn) => fn(event));
+    }
+    // ── Getters ────────────────────────────────────────────
+    getState() {
+        return this.state;
+    }
+    getObject(id) {
+        return this.state.objects.find((o) => o.id === id);
+    }
+    getConnections() {
+        return this.state.connections;
+    }
+    getObjects() {
+        return this.state.objects;
+    }
+    getSelected() {
+        return this.state.selectedId;
+    }
+    // ── Mutations ──────────────────────────────────────────
+    addObject(node) {
+        const obj = { ...node, id: this.state.nextId++ };
+        this.state.objects.push(obj);
+        // auto-wire extends
+        if (obj.extendsId !== null) {
+            this.addConnection(obj.id, obj.extendsId, "extends");
+        }
+        // auto-wire implements
+        obj.implementsIds.forEach((iid) => this.addConnection(obj.id, iid, "implements"));
+        this.emit({ type: "ADD_OBJECT", node: obj });
+        return obj;
+    }
+    addConnection(from, to, type) {
+        const dupe = this.state.connections.find((c) => c.from === from && c.to === to && c.type === type);
+        if (dupe)
+            return null;
+        const conn = {
+            id: this.state.nextCid++,
+            from,
+            to,
+            type,
+        };
+        this.state.connections.push(conn);
+        this.emit({ type: "ADD_CONNECTION", conn });
+        return conn;
+    }
+    deleteObject(id) {
+        this.state.objects = this.state.objects.filter((o) => o.id !== id);
+        this.state.connections = this.state.connections.filter((c) => c.from !== id && c.to !== id);
+        if (this.state.selectedId === id)
+            this.state.selectedId = null;
+        this.emit({ type: "DELETE", id });
+    }
+    select(id) {
+        if (this.state.selectedId === id)
+            return;
+        this.state.selectedId = id;
+        this.emit({ type: "SELECT", id });
+    }
+    clear() {
+        this.state.objects = [];
+        this.state.connections = [];
+        this.state.selectedId = null;
+        this.emit({ type: "CLEAR" });
+    }
+    // ── Seed data ──────────────────────────────────────────
+    seed() {
+        // Interfaces
+        this.addObject({
+            kind: "interface",
+            role: "other",
+            name: "IRepository<T>",
+            members: [
+                "Task<T> GetById(int id)",
+                "Task<IEnumerable<T>> GetAll()",
+                "Task Add(T entity)",
+                "Task Delete(int id)",
+            ],
+            extendsId: null,
+            implementsIds: [],
+            x: 60,
+            y: 60,
+        });
+        this.addObject({
+            kind: "interface",
+            role: "other",
+            name: "IUserService",
+            members: [
+                "Task<User> CreateUser(CreateUserDto dto)",
+                "Task<User> GetUser(int id)",
+                "Task DeleteUser(int id)",
+            ],
+            extendsId: null,
+            implementsIds: [],
+            x: 60,
+            y: 330,
+        });
+        // Abstract
+        this.addObject({
+            kind: "abstract",
+            role: "other",
+            name: "BaseEntity",
+            members: ["int Id", "DateTime CreatedAt", "DateTime? UpdatedAt"],
+            extendsId: null,
+            implementsIds: [],
+            x: 355,
+            y: 60,
+        });
+        // Models
+        this.addObject({
+            kind: "class",
+            role: "model",
+            name: "User",
+            members: [
+                "string Name",
+                "string Email",
+                "string PasswordHash",
+                "List<Order> Orders",
+            ],
+            extendsId: 3, // extends BaseEntity (id=3)
+            implementsIds: [],
+            x: 650,
+            y: 60,
+        });
+        // Repository
+        this.addObject({
+            kind: "class",
+            role: "repository",
+            name: "UserRepository",
+            members: [
+                "AppDbContext _db",
+                "Task<User> GetById(int id)",
+                "Task Add(User u)",
+            ],
+            extendsId: null,
+            implementsIds: [1], // implements IRepository<T> (id=1)
+            x: 355,
+            y: 330,
+        });
+        // Service
+        this.addObject({
+            kind: "class",
+            role: "service",
+            name: "UserService",
+            members: [
+                "IRepository<User> _repo",
+                "Task<User> CreateUser(dto)",
+                "Task<User> GetUser(int id)",
+            ],
+            extendsId: null,
+            implementsIds: [2], // implements IUserService (id=2)
+            x: 650,
+            y: 330,
+        });
+        // Controller
+        this.addObject({
+            kind: "class",
+            role: "controller",
+            name: "UsersController",
+            members: [
+                "IUserService _svc",
+                "[HttpGet] GetUser(int id)",
+                "[HttpPost] CreateUser(dto)",
+                "[HttpDelete] Delete(int id)",
+            ],
+            extendsId: null,
+            implementsIds: [],
+            x: 940,
+            y: 200,
+        });
+        // DTO
+        this.addObject({
+            kind: "class",
+            role: "dto",
+            name: "CreateUserDto",
+            members: ["string Name", "string Email", "string Password"],
+            extendsId: null,
+            implementsIds: [],
+            x: 940,
+            y: 440,
+        });
+        // Manual associations
+        this.addConnection(6, 5, "assoc"); // UserService -> UserRepository
+        this.addConnection(7, 6, "assoc"); // Controller -> UserService
+        this.addConnection(6, 8, "assoc"); // UserService uses CreateUserDto
+    }
+}
+// singleton export
+exports.store = new Store();
+
+});
+
+_define("nodeRenderer", function(exports, require) {
+// ─────────────────────────────────────────────────────────
+//  nodeRenderer.ts  –  builds Fabric.js Group for one node
+// ─────────────────────────────────────────────────────────
+exports.buildNodeGroup = buildNodeGroup;
+exports.setGroupSelected = setGroupSelected;
+const types_1 = _require("types");
+// Max text width inside card (pixels at scale=1)
+const TEXT_MAX_W = types_1.NODE_W - 30;
+/** Build a Fabric Group representing a single ObjectNode card. */
+function buildNodeGroup(node) {
+    var _a;
+    const kindCol = types_1.KIND_COLOR[node.kind];
+    const roleCol = (_a = types_1.ROLE_COLOR[node.role]) !== null && _a !== void 0 ? _a : kindCol;
+    const visMembers = node.members.filter((m) => m.trim() !== "");
+    const h = (0, types_1.nodeHeight)(visMembers.length);
+    const w = types_1.NODE_W;
+    const objects = [];
+    // ── Card background ───────────────────────────────────
+    const body = new fabric.Rect({
+        left: 0,
+        top: 0,
+        width: w,
+        height: h,
+        rx: 8,
+        ry: 8,
+        fill: "#13161e",
+        stroke: "rgba(255,255,255,0.07)",
+        strokeWidth: 1,
+        shadow: new fabric.Shadow({
+            color: "rgba(0,0,0,0.5)",
+            blur: 18,
+            offsetX: 0,
+            offsetY: 6,
+        }),
+    });
+    objects.push(body);
+    // ── Header gradient rect ──────────────────────────────
+    const header = new fabric.Rect({
+        left: 0,
+        top: 0,
+        width: w,
+        height: types_1.NODE_HEADER_H,
+        rx: 8,
+        ry: 8,
+        fill: kindCol + "22",
+        stroke: "transparent",
+        strokeWidth: 0,
+    });
+    objects.push(header);
+    // Header bottom fill (to square off the bottom corners of header)
+    const headerBot = new fabric.Rect({
+        left: 0,
+        top: types_1.NODE_HEADER_H / 2,
+        width: w,
+        height: types_1.NODE_HEADER_H / 2,
+        fill: kindCol + "22",
+        stroke: "transparent",
+        strokeWidth: 0,
+    });
+    objects.push(headerBot);
+    // ── Left accent bar ───────────────────────────────────
+    const accent = new fabric.Rect({
+        left: 0,
+        top: 8,
+        width: 3,
+        height: types_1.NODE_HEADER_H - 16,
+        rx: 2,
+        ry: 2,
+        fill: kindCol,
+        stroke: "transparent",
+        strokeWidth: 0,
+    });
+    objects.push(accent);
+    // ── Divider line ──────────────────────────────────────
+    const divider = new fabric.Line([10, types_1.NODE_HEADER_H, w - 10, types_1.NODE_HEADER_H], {
+        stroke: "rgba(255,255,255,0.06)",
+        strokeWidth: 1,
+    });
+    objects.push(divider);
+    // ── Stereotype label (italic, kind color) ─────────────
+    let stereoText = "";
+    if (node.kind === "interface")
+        stereoText = "«interface»";
+    else if (node.kind === "abstract")
+        stereoText = "«abstract»";
+    else
+        stereoText = node.role || "class";
+    const stereo = new fabric.Text(stereoText, {
+        left: 14,
+        top: 10,
+        fontSize: 10,
+        fontFamily: "JetBrains Mono, monospace",
+        fontStyle: "italic",
+        fill: kindCol,
+        opacity: 0.85,
+        selectable: false,
+    });
+    objects.push(stereo);
+    // ── Class name ────────────────────────────────────────
+    const nameTxt = new fabric.Text(truncate(node.name, 20), {
+        left: 14,
+        top: 24,
+        fontSize: 13,
+        fontFamily: "Syne, sans-serif",
+        fontWeight: "700",
+        fill: "#e8eaf0",
+        selectable: false,
+    });
+    objects.push(nameTxt);
+    // ── Role dot (classes only) ───────────────────────────
+    if (node.kind === "class" && node.role) {
+        const roleDot = new fabric.Circle({
+            left: w - 16,
+            top: 10,
+            radius: 5,
+            fill: roleCol,
+            stroke: "transparent",
+            strokeWidth: 0,
+            selectable: false,
+        });
+        objects.push(roleDot);
+    }
+    // ── Member rows ───────────────────────────────────────
+    const rows = visMembers.length > 0 ? visMembers : ["(no members)"];
+    rows.forEach((member, i) => {
+        const rowY = types_1.NODE_HEADER_H + i * types_1.NODE_ROW_H + 12;
+        // dot bullet
+        const bullet = new fabric.Circle({
+            left: 14,
+            top: rowY - 4,
+            radius: 2.5,
+            fill: visMembers.length > 0 ? kindCol + "99" : "#252b3d",
+            stroke: "transparent",
+            strokeWidth: 0,
+            selectable: false,
+        });
+        objects.push(bullet);
+        const memberTxt = new fabric.Text(truncate(member, 26), {
+            left: 24,
+            top: rowY - 7,
+            fontSize: 10,
+            fontFamily: "JetBrains Mono, monospace",
+            fill: visMembers.length > 0 ? "#8892b0" : "#252b3d",
+            selectable: false,
+        });
+        objects.push(memberTxt);
+    });
+    // ── Assemble group ────────────────────────────────────
+    const group = new fabric.Group(objects, {
+        left: node.x,
+        top: node.y,
+        selectable: true,
+        hasControls: false, // no resize handles
+        hasBorders: false,
+        lockScalingX: true,
+        lockScalingY: true,
+        lockRotation: true,
+        subTargetCheck: false,
+        data: { nodeId: node.id },
+    });
+    return group;
+}
+/** Update just the border color of an existing group (select/deselect). */
+function setGroupSelected(group, selected, kindCol) {
+    const rect = group.item(0); // body rect is first item
+    if (!rect)
+        return;
+    rect.set({
+        stroke: selected ? kindCol : "rgba(255,255,255,0.07)",
+        strokeWidth: selected ? 2 : 1,
+        shadow: selected
+            ? new fabric.Shadow({ color: kindCol + "66", blur: 24, offsetX: 0, offsetY: 0 })
+            : new fabric.Shadow({ color: "rgba(0,0,0,0.5)", blur: 18, offsetX: 0, offsetY: 6 }),
+    });
+}
+function truncate(str, maxChars) {
+    if (str.length <= maxChars)
+        return str;
+    return str.slice(0, maxChars - 1) + "…";
+}
+
+});
+
+_define("connectionRenderer", function(exports, require) {
+// ─────────────────────────────────────────────────────────
+//  connectionRenderer.ts  –  draws typed arrows on canvas
+// ─────────────────────────────────────────────────────────
+exports.renderConnection = renderConnection;
+exports.removeConnection = removeConnection;
+exports.updateConnection = updateConnection;
+const types_1 = _require("types");
+function styleFor(type) {
+    switch (type) {
+        case "implements":
+            return { color: types_1.CONN_COLOR.implements, dashArray: [6, 4], arrowKind: "hollow-tri", opacity: 0.85 };
+        case "extends":
+            return { color: types_1.CONN_COLOR.extends, dashArray: [], arrowKind: "open", opacity: 0.9 };
+        case "assoc":
+            return { color: types_1.CONN_COLOR.assoc, dashArray: [2, 5], arrowKind: "filled", opacity: 0.6 };
+    }
+}
+function nodeCenter(node) {
+    const h = (0, types_1.nodeHeight)(node.members.filter((m) => m.trim() !== "").length);
+    return { x: node.x + types_1.NODE_W / 2, y: node.y + h / 2 };
+}
+/** Returns the point on the node's border closest to (tx, ty). */
+function edgePoint(node, tx, ty) {
+    const h = (0, types_1.nodeHeight)(node.members.filter((m) => m.trim() !== "").length);
+    const cx = node.x + types_1.NODE_W / 2;
+    const cy = node.y + h / 2;
+    const dx = tx - cx;
+    const dy = ty - cy;
+    if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01)
+        return { x: cx, y: cy };
+    const tRight = (types_1.NODE_W / 2) / Math.abs(dx);
+    const tDown = (h / 2) / Math.abs(dy);
+    const t = Math.min(tRight, tDown);
+    return { x: cx + dx * t, y: cy + dy * t };
+}
+/** Quadratic bezier control point (offset perpendicular to midpoint). */
+function controlPoint(p1, p2) {
+    const mx = (p1.x + p2.x) / 2;
+    const my = (p1.y + p2.y) / 2;
+    const dx = p2.x - p1.x;
+    const dy = p2.y - p1.y;
+    const offset = Math.min(Math.sqrt(dx * dx + dy * dy) * 0.2, 60);
+    return { x: mx - dy * 0.2 + (-dy / (Math.sqrt(dx * dx + dy * dy) || 1)) * offset * 0,
+        y: my + dx * 0.2 };
+}
+/** Build SVG path string for a quadratic bezier. */
+function bezierPath(p1, cp, p2) {
+    return `M ${p1.x} ${p1.y} Q ${cp.x} ${cp.y} ${p2.x} ${p2.y}`;
+}
+/** Tangent direction at end of bezier (from cp→p2). */
+function endTangent(cp, p2) {
+    const dx = p2.x - cp.x;
+    const dy = p2.y - cp.y;
+    const len = Math.sqrt(dx * dx + dy * dy) || 1;
+    return { x: dx / len, y: dy / len };
+}
+/** Build arrowhead fabric objects at tip (p2), pointing along tangent. */
+function makeArrowHead(p2, tan, style) {
+    const al = 13;
+    const aw = 6;
+    const bx = p2.x - tan.x * al;
+    const by = p2.y - tan.y * al;
+    const px = -tan.y * aw;
+    const py = tan.x * aw;
+    const points = [
+        { x: p2.x, y: p2.y },
+        { x: bx + px, y: by + py },
+        { x: bx - px, y: by - py },
+    ];
+    if (style.arrowKind === "filled") {
+        return new fabric.Polygon(points, {
+            fill: style.color,
+            stroke: "transparent",
+            strokeWidth: 0,
+            selectable: false,
+            evented: false,
+            opacity: style.opacity,
+        });
+    }
+    if (style.arrowKind === "open") {
+        return new fabric.Polyline([{ x: bx + px, y: by + py }, { x: p2.x, y: p2.y }, { x: bx - px, y: by - py }], {
+            fill: "transparent",
+            stroke: style.color,
+            strokeWidth: 1.5,
+            selectable: false,
+            evented: false,
+            opacity: style.opacity,
+        });
+    }
+    // hollow-tri
+    const poly = new fabric.Polygon(points, {
+        fill: "rgba(255,159,67,0.08)",
+        stroke: style.color,
+        strokeWidth: 1.5,
+        selectable: false,
+        evented: false,
+        opacity: style.opacity,
+    });
+    return poly;
+}
+// ── Public API ────────────────────────────────────────────
+/**
+ * Creates fabric objects for a connection and adds them to the canvas.
+ * Returns handles so they can be removed later.
+ */
+function renderConnection(canvas, conn, srcNode, tgtNode) {
+    const style = styleFor(conn.type);
+    const tgtCenter = nodeCenter(tgtNode);
+    const srcCenter = nodeCenter(srcNode);
+    const p1 = edgePoint(srcNode, tgtCenter.x, tgtCenter.y);
+    const p2 = edgePoint(tgtNode, srcCenter.x, srcCenter.y);
+    const cp = controlPoint(p1, p2);
+    const pathStr = bezierPath(p1, cp, p2);
+    const line = new fabric.Path(pathStr, {
+        fill: "transparent",
+        stroke: style.color,
+        strokeWidth: 1.5,
+        strokeDashArray: style.dashArray.length ? style.dashArray : undefined,
+        selectable: false,
+        evented: false,
+        opacity: style.opacity,
+    });
+    const tan = endTangent(cp, p2);
+    const arrowHead = makeArrowHead(p2, tan, style);
+    canvas.add(line);
+    canvas.add(arrowHead);
+    // send connections to back
+    canvas.sendToBack(arrowHead);
+    canvas.sendToBack(line);
+    return { connId: conn.id, line, arrowHead };
+}
+/** Remove a connection's fabric objects from the canvas. */
+function removeConnection(canvas, arrowObjs) {
+    canvas.remove(arrowObjs.line);
+    canvas.remove(arrowObjs.arrowHead);
+}
+/** Reposition existing arrow objects to follow updated node positions. */
+function updateConnection(arrowObjs, conn, srcNode, tgtNode) {
+    const style = styleFor(conn.type);
+    const tgtCenter = nodeCenter(tgtNode);
+    const srcCenter = nodeCenter(srcNode);
+    const p1 = edgePoint(srcNode, tgtCenter.x, tgtCenter.y);
+    const p2 = edgePoint(tgtNode, srcCenter.x, srcCenter.y);
+    const cp = controlPoint(p1, p2);
+    // Re-path
+    const pathStr = bezierPath(p1, cp, p2);
+    arrowObjs.line.set({ path: fabric.util.parsePath(pathStr) });
+    arrowObjs.line.setCoords();
+    // Re-position arrowhead
+    const tan = endTangent(cp, p2);
+    const al = 13;
+    const aw = 6;
+    const bx = p2.x - tan.x * al;
+    const by = p2.y - tan.y * al;
+    const px = -tan.y * aw;
+    const py = tan.x * aw;
+    const newPoints = [
+        { x: p2.x, y: p2.y },
+        { x: bx + px, y: by + py },
+        { x: bx - px, y: by - py },
+    ];
+    arrowObjs.arrowHead.set({ points: newPoints });
+    arrowObjs.arrowHead.setCoords();
+}
+
+});
+
+_define("canvasManager", function(exports, require) {
+// ─────────────────────────────────────────────────────────
+//  canvasManager.ts  –  owns the Fabric.js canvas instance
+//                       and syncs it with the store
+// ─────────────────────────────────────────────────────────
+exports.CanvasManager = void 0;
+const store_1 = _require("store");
+const types_1 = _require("types");
+const nodeRenderer_1 = _require("nodeRenderer");
+const connectionRenderer_1 = _require("connectionRenderer");
+class CanvasManager {
+    constructor(canvasEl) {
+        // Map nodeId → fabric Group
+        this.nodeGroups = new Map();
+        // Map connId → ArrowObjects
+        this.connArrows = new Map();
+        // Connect-mode state
+        this.connectMode = false;
+        this.connectSourceId = null;
+        this.canvas = new fabric.Canvas(canvasEl, {
+            selection: false,
+            backgroundColor: "transparent",
+            renderOnAddRemove: false,
+        });
+        this.bindCanvasEvents();
+        this.bindStoreEvents();
+    }
+    // ── Store → Canvas sync ───────────────────────────────
+    bindStoreEvents() {
+        store_1.store.subscribe((event) => {
+            switch (event.type) {
+                case "ADD_OBJECT":
+                    this.addNodeGroup(event.node);
+                    this.canvas.requestRenderAll();
+                    break;
+                case "ADD_CONNECTION":
+                    this.addArrow(event.conn);
+                    this.canvas.requestRenderAll();
+                    break;
+                case "DELETE":
+                    this.removeNodeGroup(event.id);
+                    this.canvas.requestRenderAll();
+                    break;
+                case "CLEAR":
+                    this.canvas.clear();
+                    this.nodeGroups.clear();
+                    this.connArrows.clear();
+                    this.canvas.requestRenderAll();
+                    break;
+                case "SELECT":
+                    this.updateSelectionVisuals(event.id);
+                    this.canvas.requestRenderAll();
+                    break;
+            }
+        });
+    }
+    addNodeGroup(node) {
+        const group = (0, nodeRenderer_1.buildNodeGroup)(node);
+        this.nodeGroups.set(node.id, group);
+        this.canvas.add(group);
+    }
+    removeNodeGroup(id) {
+        const group = this.nodeGroups.get(id);
+        if (group) {
+            this.canvas.remove(group);
+            this.nodeGroups.delete(id);
+        }
+        // Remove associated arrows
+        for (const [cid, arrowObjs] of this.connArrows) {
+            const conn = store_1.store.getConnections().find((c) => c.id === cid);
+            if (!conn) {
+                (0, connectionRenderer_1.removeConnection)(this.canvas, arrowObjs);
+                this.connArrows.delete(cid);
+            }
+        }
+    }
+    addArrow(conn) {
+        const src = store_1.store.getObject(conn.from);
+        const tgt = store_1.store.getObject(conn.to);
+        if (!src || !tgt)
+            return;
+        const arrowObjs = (0, connectionRenderer_1.renderConnection)(this.canvas, conn, src, tgt);
+        this.connArrows.set(conn.id, arrowObjs);
+        // Make sure node groups sit on top of arrows
+        this.nodeGroups.forEach((g) => g.bringToFront());
+    }
+    updateSelectionVisuals(selectedId) {
+        for (const [nodeId, group] of this.nodeGroups) {
+            const node = store_1.store.getObject(nodeId);
+            if (!node)
+                continue;
+            const col = types_1.KIND_COLOR[node.kind];
+            (0, nodeRenderer_1.setGroupSelected)(group, nodeId === selectedId, col);
+        }
+    }
+    // ── Canvas events ─────────────────────────────────────
+    bindCanvasEvents() {
+        // Node moved by user
+        this.canvas.on("object:moving", (e) => {
+            var _a, _b, _c;
+            const group = e.target;
+            if (!((_a = group === null || group === void 0 ? void 0 : group.data) === null || _a === void 0 ? void 0 : _a.nodeId))
+                return;
+            const node = store_1.store.getObject(group.data.nodeId);
+            if (!node)
+                return;
+            // Sync position back to store object directly (no emit needed here)
+            node.x = (_b = group.left) !== null && _b !== void 0 ? _b : node.x;
+            node.y = (_c = group.top) !== null && _c !== void 0 ? _c : node.y;
+            // Live-update all arrows connected to this node
+            this.redrawArrowsForNode(node.id);
+        });
+        // Click on object
+        this.canvas.on("mouse:down", (e) => {
+            var _a;
+            if (!e.target) {
+                if (!this.connectMode)
+                    store_1.store.select(null);
+                return;
+            }
+            const group = e.target;
+            const nodeId = (_a = group === null || group === void 0 ? void 0 : group.data) === null || _a === void 0 ? void 0 : _a.nodeId;
+            if (nodeId === undefined)
+                return;
+            if (this.connectMode) {
+                this.handleConnectClick(nodeId);
+            }
+            else {
+                store_1.store.select(nodeId);
+            }
+        });
+    }
+    redrawArrowsForNode(nodeId) {
+        const conns = store_1.store.getConnections().filter((c) => c.from === nodeId || c.to === nodeId);
+        for (const conn of conns) {
+            const arrowObjs = this.connArrows.get(conn.id);
+            if (!arrowObjs)
+                continue;
+            const src = store_1.store.getObject(conn.from);
+            const tgt = store_1.store.getObject(conn.to);
+            if (!src || !tgt)
+                continue;
+            (0, connectionRenderer_1.updateConnection)(arrowObjs, conn, src, tgt);
+        }
+        this.canvas.requestRenderAll();
+    }
+    // ── Connect mode ──────────────────────────────────────
+    enterConnectMode() {
+        this.connectMode = true;
+        this.connectSourceId = null;
+        this.canvas.defaultCursor = "crosshair";
+        this.canvas.hoverCursor = "crosshair";
+    }
+    exitConnectMode() {
+        this.connectMode = false;
+        this.connectSourceId = null;
+        this.canvas.defaultCursor = "default";
+        this.canvas.hoverCursor = "move";
+    }
+    handleConnectClick(nodeId) {
+        if (this.connectSourceId === null) {
+            this.connectSourceId = nodeId;
+            store_1.store.select(nodeId);
+        }
+        else if (this.connectSourceId !== nodeId) {
+            store_1.store.addConnection(this.connectSourceId, nodeId, "assoc");
+            this.exitConnectMode();
+            // notify UI
+            document.dispatchEvent(new CustomEvent("connectmode:exit"));
+        }
+    }
+    // ── Layout helpers ────────────────────────────────────
+    fitAll() {
+        const objs = store_1.store.getObjects();
+        if (!objs.length)
+            return;
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        objs.forEach((o) => {
+            const h = (0, types_1.nodeHeight)(o.members.filter((m) => m).length);
+            x0 = Math.min(x0, o.x);
+            y0 = Math.min(y0, o.y);
+            x1 = Math.max(x1, o.x + types_1.NODE_W);
+            y1 = Math.max(y1, o.y + h);
+        });
+        const W = this.canvas.width;
+        const H = this.canvas.height;
+        const pad = 70;
+        const scaleX = (W - 2 * pad) / (x1 - x0);
+        const scaleY = (H - 2 * pad) / (y1 - y0);
+        const zoom = Math.min(scaleX, scaleY, 2.5);
+        const vpX = pad - x0 * zoom + (W - (x1 - x0) * zoom) / 2;
+        const vpY = pad - y0 * zoom + (H - (y1 - y0) * zoom) / 2;
+        this.canvas.setZoom(zoom);
+        this.canvas.absolutePan(new fabric.Point(-vpX, -vpY));
+        this.canvas.requestRenderAll();
+    }
+    autoLayout() {
+        const order = [
+            "interface", "abstract", "controller", "service",
+            "repository", "model", "dto", "other",
+        ];
+        const cols = {};
+        order.forEach((k) => (cols[k] = []));
+        store_1.store.getObjects().forEach((o) => {
+            const key = o.kind === "class" ? o.role || "other" : o.kind;
+            if (!cols[key])
+                cols[key] = [];
+            cols[key].push(o);
+        });
+        const colW = 280;
+        const rowGap = 36;
+        let cx = 60;
+        order.forEach((k) => {
+            const group = cols[k];
+            if (!group.length)
+                return;
+            let cy = 60;
+            group.forEach((o) => {
+                // Update store object position
+                o.x = cx;
+                o.y = cy;
+                // Update fabric group position
+                const g = this.nodeGroups.get(o.id);
+                if (g) {
+                    g.set({ left: cx, top: cy });
+                    g.setCoords();
+                }
+                cy += (0, types_1.nodeHeight)(o.members.filter((m) => m).length) + rowGap;
+            });
+            cx += colW;
+        });
+        // Redraw all arrows
+        store_1.store.getConnections().forEach((conn) => {
+            const arrowObjs = this.connArrows.get(conn.id);
+            if (!arrowObjs)
+                return;
+            const src = store_1.store.getObject(conn.from);
+            const tgt = store_1.store.getObject(conn.to);
+            if (!src || !tgt)
+                return;
+            (0, connectionRenderer_1.updateConnection)(arrowObjs, conn, src, tgt);
+        });
+        this.fitAll();
+    }
+    /** Pan canvas so a specific node is centered. */
+    panToNode(nodeId) {
+        const node = store_1.store.getObject(nodeId);
+        if (!node)
+            return;
+        const h = (0, types_1.nodeHeight)(node.members.filter((m) => m).length);
+        const cx = node.x + types_1.NODE_W / 2;
+        const cy = node.y + h / 2;
+        const zoom = this.canvas.getZoom();
+        const W = this.canvas.width;
+        const H = this.canvas.height;
+        this.canvas.absolutePan(new fabric.Point(cx * zoom - W / 2, cy * zoom - H / 2));
+        this.canvas.requestRenderAll();
+    }
+    resize(w, h) {
+        this.canvas.setWidth(w);
+        this.canvas.setHeight(h);
+        this.canvas.requestRenderAll();
+    }
+    zoomIn() {
+        const z = Math.min(this.canvas.getZoom() * 1.2, 4);
+        this.canvas.zoomToPoint(new fabric.Point(this.canvas.width / 2, this.canvas.height / 2), z);
+    }
+    zoomOut() {
+        const z = Math.max(this.canvas.getZoom() / 1.2, 0.1);
+        this.canvas.zoomToPoint(new fabric.Point(this.canvas.width / 2, this.canvas.height / 2), z);
+    }
+    // ── Grid overlay ──────────────────────────────────────
+    drawGrid() {
+        // Drawn as a static background pattern via CSS / canvas background
+    }
+}
+exports.CanvasManager = CanvasManager;
+
+});
+
+_define("sidebar", function(exports, require) {
+// ─────────────────────────────────────────────────────────
+//  sidebar.ts  –  form inputs, kind pills, inheritance
+//                 pickers, and object list panel
+// ─────────────────────────────────────────────────────────
+exports.Sidebar = void 0;
+const store_1 = _require("store");
+const types_1 = _require("types");
+class Sidebar {
+    constructor(canvasMgr) {
+        this.currentKind = "class";
+        this.pendingImpls = []; // list of interface IDs to implement
+        this.canvasMgr = canvasMgr;
+        // Resolve DOM elements (cast since we control the HTML)
+        this.kindPills = document.querySelectorAll(".kpill");
+        this.nameInput = document.getElementById("inputName");
+        this.roleField = document.getElementById("roleField");
+        this.roleSelect = document.getElementById("inputRole");
+        this.extendsSelect = document.getElementById("selExtends");
+        this.implRow = document.getElementById("implRow");
+        this.implList = document.getElementById("implList");
+        this.addImplBtn = document.getElementById("btnAddImpl");
+        this.propsArea = document.getElementById("propsArea");
+        this.addPropBtn = document.getElementById("btnAddProp");
+        this.createBtn = document.getElementById("btnCreate");
+        this.objList = document.getElementById("objList");
+        this.countLabel = document.getElementById("countLbl");
+        this.bindEvents();
+        this.subscribeToStore();
+        this.setKind("class");
+    }
+    // ── Events ─────────────────────────────────────────────
+    bindEvents() {
+        // Kind pills
+        this.kindPills.forEach((pill) => {
+            pill.addEventListener("click", () => this.setKind(pill.dataset.kind));
+        });
+        // Add member row
+        this.addPropBtn.addEventListener("click", () => this.addMemberRow());
+        // Add implements entry
+        this.addImplBtn.addEventListener("click", () => this.addImplEntry());
+        // Create button
+        this.createBtn.addEventListener("click", () => this.createObject());
+        // Enter key in name field
+        this.nameInput.addEventListener("keydown", (e) => {
+            if (e.key === "Enter")
+                this.createObject();
+        });
+    }
+    subscribeToStore() {
+        store_1.store.subscribe((event) => {
+            if (event.type === "ADD_OBJECT" ||
+                event.type === "DELETE" ||
+                event.type === "CLEAR") {
+                this.renderObjectList();
+                this.refreshSelects();
+            }
+            if (event.type === "SELECT") {
+                this.renderObjectList();
+            }
+        });
+    }
+    // ── Kind ───────────────────────────────────────────────
+    setKind(kind) {
+        this.currentKind = kind;
+        this.kindPills.forEach((p) => {
+            const pk = p.dataset.kind;
+            p.className = "kpill" + (pk === kind ? ` k-${kind}` : "");
+        });
+        // Role only for class
+        this.roleField.style.display = kind === "class" ? "" : "none";
+        // Implements only for class/abstract (not interface)
+        this.implRow.style.display = kind === "interface" ? "none" : "";
+        this.pendingImpls = [];
+        this.refreshSelects();
+    }
+    // ── Selects ────────────────────────────────────────────
+    refreshSelects() {
+        const curExtends = this.extendsSelect.value;
+        this.extendsSelect.innerHTML = '<option value="">(none)</option>';
+        const objects = store_1.store.getObjects();
+        // Extends: same-tier options
+        const extendsPool = this.currentKind === "interface"
+            ? objects.filter((o) => o.kind === "interface")
+            : objects.filter((o) => o.kind === "class" || o.kind === "abstract");
+        extendsPool.forEach((o) => {
+            const opt = document.createElement("option");
+            opt.value = String(o.id);
+            opt.textContent = o.name;
+            this.extendsSelect.appendChild(opt);
+        });
+        if (curExtends)
+            this.extendsSelect.value = curExtends;
+        // Show/hide addImplBtn based on available interfaces
+        const interfaces = objects.filter((o) => o.kind === "interface");
+        this.addImplBtn.style.display = interfaces.length ? "" : "none";
+        this.renderImplList();
+    }
+    // ── Implements list ────────────────────────────────────
+    addImplEntry() {
+        const available = store_1.store
+            .getObjects()
+            .filter((o) => o.kind === "interface" && !this.pendingImpls.includes(o.id));
+        if (!available.length)
+            return;
+        this.pendingImpls.push(available[0].id);
+        this.renderImplList();
+    }
+    renderImplList() {
+        this.implList.innerHTML = "";
+        const interfaces = store_1.store.getObjects().filter((o) => o.kind === "interface");
+        this.pendingImpls.forEach((id, idx) => {
+            const row = document.createElement("div");
+            row.className = "impl-tag";
+            const sel = document.createElement("select");
+            interfaces.forEach((iface) => {
+                const opt = document.createElement("option");
+                opt.value = String(iface.id);
+                opt.textContent = iface.name;
+                if (iface.id === id)
+                    opt.selected = true;
+                sel.appendChild(opt);
+            });
+            sel.addEventListener("change", () => {
+                this.pendingImpls[idx] = parseInt(sel.value, 10);
+                this.renderImplList();
+            });
+            const xBtn = document.createElement("button");
+            xBtn.className = "xtag";
+            xBtn.textContent = "×";
+            xBtn.addEventListener("click", () => {
+                this.pendingImpls.splice(idx, 1);
+                this.renderImplList();
+            });
+            row.appendChild(sel);
+            row.appendChild(xBtn);
+            this.implList.appendChild(row);
+        });
+    }
+    // ── Member rows ────────────────────────────────────────
+    addMemberRow(placeholder = "void Execute()") {
+        const row = document.createElement("div");
+        row.className = "prop-row";
+        row.innerHTML = `
+      <input type="text" placeholder="${placeholder}" autocomplete="off"/>
+      <button class="xbtn">×</button>
+    `;
+        row.querySelector(".xbtn").addEventListener("click", () => {
+            if (this.propsArea.children.length > 1)
+                row.remove();
+        });
+        this.propsArea.appendChild(row);
+    }
+    // ── Create object ──────────────────────────────────────
+    createObject() {
+        const name = this.nameInput.value.trim();
+        if (!name) {
+            this.nameInput.focus();
+            return;
+        }
+        const role = this.currentKind === "class"
+            ? this.roleSelect.value
+            : "other";
+        const members = Array.from(this.propsArea.querySelectorAll(".prop-row input"))
+            .map((i) => i.value.trim())
+            .filter(Boolean);
+        const extendsId = parseInt(this.extendsSelect.value, 10) || null;
+        const implementsIds = [...this.pendingImpls];
+        // Placement
+        const idx = store_1.store.getObjects().length;
+        const cols = Math.max(1, Math.ceil(Math.sqrt(idx + 1)));
+        const x = 60 + (idx % cols) * 260;
+        const y = 60 + Math.floor(idx / cols) * 220;
+        store_1.store.addObject({
+            kind: this.currentKind,
+            role,
+            name,
+            members,
+            extendsId,
+            implementsIds,
+            x,
+            y,
+        });
+        this.resetForm();
+    }
+    resetForm() {
+        this.nameInput.value = "";
+        this.propsArea.innerHTML = "";
+        this.addMemberRow("string Name { get; set; }");
+        this.pendingImpls = [];
+        this.extendsSelect.value = "";
+        this.renderImplList();
+    }
+    // ── Object list ────────────────────────────────────────
+    renderObjectList() {
+        this.objList.innerHTML = "";
+        const objects = store_1.store.getObjects();
+        const selectedId = store_1.store.getSelected();
+        this.countLabel.textContent = `(${objects.length})`;
+        objects.forEach((obj) => {
+            const col = types_1.KIND_COLOR[obj.kind];
+            const label = obj.kind === "class" ? obj.role || "class" : obj.kind;
+            const item = document.createElement("div");
+            item.className = "obj-item" + (obj.id === selectedId ? " sel" : "");
+            item.dataset.id = String(obj.id);
+            item.innerHTML = `
+        <span class="dot" style="background:${col}"></span>
+        <span class="oname">${obj.name}</span>
+        <span class="okind">${label}</span>
+        <button class="dbtn" title="Delete">×</button>
+      `;
+            item.addEventListener("click", (e) => {
+                if (e.target.classList.contains("dbtn"))
+                    return;
+                store_1.store.select(obj.id);
+                this.canvasMgr.panToNode(obj.id);
+            });
+            item.querySelector(".dbtn").addEventListener("click", () => store_1.store.deleteObject(obj.id));
+            this.objList.appendChild(item);
+        });
+    }
+}
+exports.Sidebar = Sidebar;
+
+});
+
+_define("toolbar", function(exports, require) {
+// ─────────────────────────────────────────────────────────
+//  toolbar.ts  –  header toolbar: connect, layout, fit, clear
+// ─────────────────────────────────────────────────────────
+exports.Toolbar = void 0;
+const store_1 = _require("store");
+class Toolbar {
+    constructor(canvasMgr) {
+        this.connectActive = false;
+        this.canvasMgr = canvasMgr;
+        this.btnConnect = document.getElementById("btnConn");
+        this.btnLayout = document.getElementById("btnLayout");
+        this.btnFit = document.getElementById("btnFit");
+        this.btnClear = document.getElementById("btnClear");
+        this.btnZoomIn = document.getElementById("btnZI");
+        this.btnZoomOut = document.getElementById("btnZO");
+        this.connBanner = document.getElementById("connBanner");
+        this.bindEvents();
+    }
+    bindEvents() {
+        this.btnConnect.addEventListener("click", () => this.toggleConnectMode());
+        this.btnLayout.addEventListener("click", () => this.canvasMgr.autoLayout());
+        this.btnFit.addEventListener("click", () => this.canvasMgr.fitAll());
+        this.btnZoomIn.addEventListener("click", () => this.canvasMgr.zoomIn());
+        this.btnZoomOut.addEventListener("click", () => this.canvasMgr.zoomOut());
+        this.btnClear.addEventListener("click", () => {
+            if (!store_1.store.getObjects().length)
+                return;
+            if (confirm("Clear all objects and connections?")) {
+                store_1.store.clear();
+                this.exitConnectMode();
+            }
+        });
+        // Listen for canvasManager signalling connect mode exit (after click)
+        document.addEventListener("connectmode:exit", () => this.exitConnectMode());
+    }
+    toggleConnectMode() {
+        if (this.connectActive) {
+            this.exitConnectMode();
+        }
+        else {
+            this.connectActive = true;
+            this.canvasMgr.enterConnectMode();
+            this.btnConnect.textContent = "✕ Cancel";
+            this.btnConnect.classList.add("active");
+            this.connBanner.classList.add("vis");
+        }
+    }
+    exitConnectMode() {
+        this.connectActive = false;
+        this.canvasMgr.exitConnectMode();
+        this.btnConnect.textContent = "⇌ Connect";
+        this.btnConnect.classList.remove("active");
+        this.connBanner.classList.remove("vis");
+    }
+}
+exports.Toolbar = Toolbar;
+
+});
+
+_define("main", function(exports, require) {
+// ─────────────────────────────────────────────────────────
+//  main.ts  –  application bootstrap
+//              wires CanvasManager, Sidebar, Toolbar, Store
+// ─────────────────────────────────────────────────────────
+const canvasManager_1 = _require("canvasManager");
+const sidebar_1 = _require("sidebar");
+const toolbar_1 = _require("toolbar");
+const store_1 = _require("store");
+function bootstrap() {
+    const canvasEl = document.getElementById("c");
+    const canvasWrap = document.getElementById("canvasWrap");
+    // ── Size canvas to wrapper ────────────────────────────
+    function setCanvasSize() {
+        canvasEl.width = canvasWrap.clientWidth;
+        canvasEl.height = canvasWrap.clientHeight;
+    }
+    setCanvasSize();
+    // ── Instantiate modules ───────────────────────────────
+    const canvasMgr = new canvasManager_1.CanvasManager(canvasEl);
+    new sidebar_1.Sidebar(canvasMgr);
+    new toolbar_1.Toolbar(canvasMgr);
+    // ── Resize handler ────────────────────────────────────
+    window.addEventListener("resize", () => {
+        canvasMgr.resize(canvasWrap.clientWidth, canvasWrap.clientHeight);
+    });
+    // ── Seed with example data ────────────────────────────
+    store_1.store.seed();
+    // ── Fit all nodes into view after seed ────────────────
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => canvasMgr.fitAll());
+    });
+}
+// Wait for DOM + Fabric.js to be ready
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bootstrap);
+}
+else {
+    bootstrap();
+}
+
+});
+
+
+// ── Bootstrap ──
+_require("main");
+
+})();
+
+</script>
+
+</body>
+</html>

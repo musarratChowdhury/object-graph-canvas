@@ -1,0 +1,20 @@
+{
+  "name": "object-graph",
+  "version": "1.0.0",
+  "description": "ASP.NET Core Object Graph Visualizer",
+  "scripts": {
+    "build": "webpack",
+    "dev": "webpack serve --mode development",
+    "type-check": "tsc --noEmit",
+    "compile": "tsc"
+  },
+  "devDependencies": {
+    "@types/fabric": "^5.3.0",
+    "html-webpack-plugin": "^5.6.3",
+    "ts-loader": "^9.5.1",
+    "typescript": "^5.4.5",
+    "webpack": "^5.91.0",
+    "webpack-cli": "^5.1.4",
+    "webpack-dev-server": "^5.0.4"
+  }
+}
